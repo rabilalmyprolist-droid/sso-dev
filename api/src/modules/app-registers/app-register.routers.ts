@@ -43,7 +43,7 @@ const getUniqueConstraintMessage = (error: unknown): string | null => {
 
 export const appRegisterRouters: FastifyPluginAsync = async (app) => {
   app.addHook("onRequest", requireAuth);
-  app.addHook("onRequest", requireRoles("superadmin", "admin"));
+  app.addHook("onRequest", requireRoles("superadmin", "admin", "user"));
 
   app.post<{ Body: CreateAppRegisterPayload }>(
     "/",
