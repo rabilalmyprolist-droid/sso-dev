@@ -1,0 +1,77 @@
+{
+  "request": {
+    "createBody": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "integer", "minimum": 1 },
+        "role": { "type": "string", "enum": ["superadmin", "admin", "user"] }
+      },
+      "required": ["userId"],
+      "additionalProperties": false
+    },
+    "updateBody": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "integer", "minimum": 1 },
+        "role": { "type": "string", "enum": ["superadmin", "admin", "user"] }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "listQuery": {
+      "type": "object",
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "offset": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "responses": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "role": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "userId": { "type": "integer" },
+        "role": { "type": "string", "enum": ["superadmin", "admin", "user"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "role", "createdAt"]
+    },
+    "list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "userId": { "type": "integer" },
+          "role": { "type": "string", "enum": ["superadmin", "admin", "user"] },
+          "createdAt": { "type": "string" }
+        },
+        "required": ["id", "userId", "role", "createdAt"]
+      }
+    }
+  }
+}

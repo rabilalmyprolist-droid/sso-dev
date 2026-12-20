@@ -21,6 +21,7 @@ export const appRegister = sqliteTable("app_register", {
   appId: text("app_id").notNull().unique(),
   redirectUrl: text("redirect_url").notNull().unique(),
   appSecret: text("app_secret").notNull().unique(),
+  webHookUrl: text("web_hook_url").unique(),
   createdAt: text("created_at")
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),

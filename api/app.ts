@@ -1,4 +1,16 @@
-import fastify from "fastify";
+import fastify, { type FastifyInstance } from "fastify";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import fastifyJwt from "@fastify/jwt";
+import {
+  formatJwtUser,
+  getJwtExpiresInSeconds,
+  getJwtSecret,
+} from "./src/shared/auth.middleware.js";
+import { userRouters } from "./src/modules/users/user.routers.js";
+import { roleRouters } from "./src/modules/roles/role.routers.js";
+import { appRegisterRouters } from "./src/modules/app-registers/app-register.routers.js";
+import { authRouters } from "./src/modules/auth/auth.routers.js";
 
 const envToLogger = {
   development: {
@@ -15,14 +27,80 @@ const envToLogger = {
   test: false,
 };
 
-const app = fastify({
-  logger:
-    envToLogger[process.env.NODE_ENV as keyof typeof envToLogger] ?? true,
+const app: FastifyInstance = fastify({
+  logger: envToLogger[process.env.NODE_ENV as keyof typeof envToLogger] ?? true,
 });
 
-app.get("/", async (request, reply) => {
-  reply.status(200).send({ message: "Hello from root" });
+await app.register(swagger, {
+  openapi: {
+    openapi: "3.1.0",
+    info: {
+      title: "SSO API",
+      description: "API documentation for the SSO service",
+      version: "1.0.0",
+    },
+    tags: [
+      { name: "Auth", description: "Authentication endpoints" },
+      { name: "Users", description: "User management endpoints" },
+      { name: "Roles", description: "Role management endpoints" },
+      {
+        name: "App Registers",
+        description: "Registered SSO client app endpoints",
+      },
+    ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+        },
+      },
+    },
+  },
 });
+
+await app.register(swaggerUi, {
+  routePrefix: "/docs",
+});
+
+await app.register(fastifyJwt, {
+  secret: getJwtSecret(),
+  sign: {
+    algorithm: "HS256",
+    expiresIn: getJwtExpiresInSeconds(),
+  },
+  verify: {
+    algorithms: ["HS256"],
+  },
+  formatUser: formatJwtUser,
+});
+
+app.get(
+  "/",
+  {
+    schema: {
+      summary: "Root health check",
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    reply.status(200).send({ message: "Hello from root" });
+  },
+);
+
+await app.register(authRouters, { prefix: "/auth" });
+await app.register(userRouters, { prefix: "/users" });
+await app.register(roleRouters, { prefix: "/roles" });
+await app.register(appRegisterRouters, { prefix: "/app-registers" });
 
 app.listen({ port: 4000 }, (err, address) => {
   console.log(`Server is running on ${address}`);

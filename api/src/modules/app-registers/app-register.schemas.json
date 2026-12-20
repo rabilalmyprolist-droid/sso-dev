@@ -1,0 +1,119 @@
+{
+  "request": {
+    "createBody": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 255 },
+        "redirectUrl": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "webHookUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "maxLength": 2048
+        }
+      },
+      "required": ["name", "redirectUrl"],
+      "additionalProperties": false
+    },
+    "updateBody": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 255 },
+        "redirectUrl": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "webHookUrl": {
+          "type": ["string", "null"],
+          "format": "uri",
+          "maxLength": 2048
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "listQuery": {
+      "type": "object",
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "offset": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "responses": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "message": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "appRegister": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "appId": { "type": "string" },
+        "redirectUrl": { "type": "string", "format": "uri" },
+        "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "appId", "redirectUrl", "webHookUrl", "createdAt"]
+    },
+    "appRegisterWithSecret": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "appId": { "type": "string" },
+        "redirectUrl": { "type": "string", "format": "uri" },
+        "appSecret": { "type": "string" },
+        "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+        "createdAt": { "type": "string" }
+      },
+      "required": [
+        "id",
+        "name",
+        "appId",
+        "redirectUrl",
+        "appSecret",
+        "webHookUrl",
+        "createdAt"
+      ]
+    },
+    "list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "appId": { "type": "string" },
+          "redirectUrl": { "type": "string", "format": "uri" },
+          "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+          "createdAt": { "type": "string" }
+        },
+        "required": [
+          "id",
+          "name",
+          "appId",
+          "redirectUrl",
+          "webHookUrl",
+          "createdAt"
+        ]
+      }
+    }
+  }
+}

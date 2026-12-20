@@ -8,14 +8,17 @@
     "dev": "NODE_ENV=development bunx tsx watch app.ts",
     "build": "tsc",
     "start": "node dist/app.js",
-    "db:generate":"bunx drizzle-kit generate",
-    "db:migrate":"bunx drizzle-kit migrate"
+    "db:generate": "bunx drizzle-kit generate",
+    "db:migrate": "bunx drizzle-kit migrate"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@fastify/jwt": "^10.2.9",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10"
