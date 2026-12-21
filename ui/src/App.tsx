@@ -4,6 +4,8 @@ import { ThemeProvider } from "./lib/theme";
 import type { PageRoute } from "./types";
 import { Layout } from "./components/Layout";
 import { AuthPage } from "./pages/AuthPage";
+import { SsoLoginPage } from "./pages/SsoLoginPage";
+import { SsoSignUpPage } from "./pages/SsoSignUpPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { AppsPage } from "./pages/AppsPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -11,27 +13,101 @@ import { RolesPage } from "./pages/RolesPage";
 
 const VALID_ROUTES: PageRoute[] = ["overview", "apps", "users", "roles"];
 
-const readRouteFromHash = (): PageRoute => {
-  const hash = window.location.hash.replace(/^#\/?/, "");
-  return VALID_ROUTES.includes(hash as PageRoute)
-    ? (hash as PageRoute)
-    : "overview";
+interface ParsedHashRoute {
+  ssoMode: "login" | "signup" | null;
+  clientId: string;
+  state?: string;
+  dashboardRoute: PageRoute;
+}
+
+const parseLocation = (): ParsedHashRoute => {
+  const rawHash = window.location.hash.replace(/^#\/?/, "");
+  const [rawPath, rawHashQuery = ""] = rawHash.split("?");
+  const hashParams = new URLSearchParams(rawHashQuery);
+  const searchParams = new URLSearchParams(window.location.search);
+
+  const clientId =
+    hashParams.get("clientId") ?? searchParams.get("clientId") ?? "";
+  const state =
+    hashParams.get("state") ?? searchParams.get("state") ?? undefined;
+
+  if (rawPath === "sso/login") {
+    return { ssoMode: "login", clientId, state, dashboardRoute: "overview" };
+  }
+  if (rawPath === "sso/signup") {
+    return { ssoMode: "signup", clientId, state, dashboardRoute: "overview" };
+  }
+  if (!rawPath && searchParams.has("clientId")) {
+    return { ssoMode: "login", clientId, state, dashboardRoute: "overview" };
+  }
+
+  return {
+    ssoMode: null,
+    clientId: "",
+    dashboardRoute: VALID_ROUTES.includes(rawPath as PageRoute)
+      ? (rawPath as PageRoute)
+      : "overview",
+  };
+};
+
+const buildSsoHash = (
+  mode: "login" | "signup",
+  clientId: string,
+  state?: string,
+): string => {
+  const params = new URLSearchParams();
+  if (clientId) params.set("clientId", clientId);
+  if (state) params.set("state", state);
+  const query = params.toString();
+  return `#/sso/${mode}${query ? `?${query}` : ""}`;
 };
 
 function Dashboard() {
   const { isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
-  const [route, setRoute] = useState<PageRoute>(readRouteFromHash);
+  const [location, setLocation] = useState<ParsedHashRoute>(parseLocation);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(readRouteFromHash());
+    const onHashChange = () => setLocation(parseLocation());
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
   const navigate = (next: PageRoute) => {
-    setRoute(next);
     window.location.hash = `#/${next}`;
+    setLocation({
+      ssoMode: null,
+      clientId: "",
+      dashboardRoute: next,
+    });
   };
+
+  const switchSsoMode = (mode: "login" | "signup") => {
+    window.location.hash = buildSsoHash(
+      mode,
+      location.clientId,
+      location.state,
+    );
+  };
+
+  if (location.ssoMode === "login") {
+    return (
+      <SsoLoginPage
+        clientId={location.clientId}
+        state={location.state}
+        onSwitchToSignUp={() => switchSsoMode("signup")}
+      />
+    );
+  }
+
+  if (location.ssoMode === "signup") {
+    return (
+      <SsoSignUpPage
+        clientId={location.clientId}
+        state={location.state}
+        onSwitchToLogin={() => switchSsoMode("login")}
+      />
+    );
+  }
 
   if (!isAuthenticated) {
     return <AuthPage />;
@@ -39,11 +115,11 @@ function Dashboard() {
 
   // Guard routes against unauthorized role access
   const resolvedRoute: PageRoute =
-    route === "roles" && !isSuperAdmin
+    location.dashboardRoute === "roles" && !isSuperAdmin
       ? "overview"
-      : route === "users" && !isAdmin
+      : location.dashboardRoute === "users" && !isAdmin
         ? "overview"
-        : route;
+        : location.dashboardRoute;
 
   return (
     <Layout activeRoute={resolvedRoute} onNavigate={navigate}>

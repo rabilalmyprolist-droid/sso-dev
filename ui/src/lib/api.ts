@@ -4,6 +4,8 @@ import type {
   AuthResponse,
   PublicUser,
   RoleRecord,
+  SsoClientInfo,
+  SsoRedirectResponse,
   UserRole,
 } from "../types";
 
@@ -97,6 +99,41 @@ export const authApi = {
   }) =>
     request<AuthResponse>("/auth/sign-up", {
       method: "POST",
+      body: JSON.stringify(payload),
+      skipAuth: true,
+    }),
+};
+
+export const ssoApi = {
+  getClient: (clientId: string) =>
+    request<SsoClientInfo>(
+      `/sso/client?clientId=${encodeURIComponent(clientId)}`,
+      { skipAuth: true },
+    ),
+
+  login: (payload: {
+    clientId: string;
+    email: string;
+    password: string;
+    state?: string;
+  }) =>
+    request<SsoRedirectResponse>("/sso/login", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: JSON.stringify(payload),
+      skipAuth: true,
+    }),
+
+  signUp: (payload: {
+    clientId: string;
+    name: string;
+    email: string;
+    password: string;
+    state?: string;
+  }) =>
+    request<SsoRedirectResponse>("/sso/sign-up", {
+      method: "POST",
+      headers: { Accept: "application/json" },
       body: JSON.stringify(payload),
       skipAuth: true,
     }),

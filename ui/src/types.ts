@@ -40,3 +40,12 @@ export interface RoleRecord {
 }
 
 export type PageRoute = "overview" | "apps" | "users" | "roles";
+
+export interface SsoClientInfo {
+  appId: string;
+  name: string;
+}
+
+export interface SsoRedirectResponse {
+  redirectUrl: string;
+}

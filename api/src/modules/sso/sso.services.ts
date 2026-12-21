@@ -15,6 +15,18 @@ export interface AuthorizeQuery {
   state?: string;
 }
 
+export interface ClientQuery {
+  clientId: string;
+}
+
+export interface SsoSignUpPayload {
+  clientId: string;
+  name: string;
+  email: string;
+  password: string;
+  state?: string;
+}
+
 export interface SsoLoginPayload {
   clientId: string;
   email: string;
@@ -101,12 +113,11 @@ const getUserWithRolesById = async (
 
 export const ssoServices = {
   buildLoginRedirectUrl: (clientId: string, state?: string): string => {
-    const target = new URL("/", getSsoUiUrl());
-    target.searchParams.set("clientId", clientId);
+    const params = new URLSearchParams({ clientId });
     if (state !== undefined && state.length > 0) {
-      target.searchParams.set("state", state);
+      params.set("state", state);
     }
-    return target.toString();
+    return `${getSsoUiUrl()}/#/sso/login?${params.toString()}`;
   },
 
   buildClientRedirectUrl: (

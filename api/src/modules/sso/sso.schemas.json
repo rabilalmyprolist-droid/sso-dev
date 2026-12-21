@@ -9,6 +9,31 @@
       "required": ["clientId"],
       "additionalProperties": false
     },
+    "clientQuery": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 }
+      },
+      "required": ["clientId"],
+      "additionalProperties": false
+    },
+    "signUpBody": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 255 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 255
+        },
+        "password": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "state": { "type": "string", "maxLength": 512 }
+      },
+      "required": ["clientId", "name", "email", "password"],
+      "additionalProperties": false
+    },
     "loginBody": {
       "type": "object",
       "properties": {
@@ -43,6 +68,21 @@
     }
   },
   "responses": {
+    "client": {
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "required": ["appId", "name"]
+    },
+    "redirect": {
+      "type": "object",
+      "properties": {
+        "redirectUrl": { "type": "string" }
+      },
+      "required": ["redirectUrl"]
+    },
     "error": {
       "type": "object",
       "properties": {
