@@ -1,0 +1,22 @@
+{
+  "name": "client1-api",
+  "version": "1.0.0",
+  "description": "Test client 1 backend API for SSO integration",
+  "main": "dist/app.js",
+  "type": "module",
+  "scripts": {
+    "dev": "bunx --env-file=.env tsx watch app.ts",
+    "build": "tsc",
+    "start": "node dist/app.js"
+  },
+  "dependencies": {
+    "@fastify/jwt": "^10.2.9",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
