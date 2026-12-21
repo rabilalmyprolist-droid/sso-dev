@@ -1,15 +1,9 @@
 import { randomBytes } from "node:crypto";
+import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import db from "../../../database/index.js";
 import { roles, users } from "../../../database/schema.js";
-import { LegacyAppSecretError } from "../../shared/app-secret.js";
 import { getJwtExpiresInSeconds } from "../../shared/auth.middleware.js";
-import {
-  ClientJwtError,
-  decodeJwtPayloadUnsafe,
-  signHs256Jwt,
-  verifyHs256Jwt,
-} from "../../shared/client-jwt.js";
 import { appRegisterServices } from "../app-registers/app-register.services.js";
 import type { AuthResponse, PublicAuthUser } from "../auth/auth.services.js";
 
@@ -28,9 +22,12 @@ export interface SsoLoginPayload {
   state?: string;
 }
 
+export interface TokenExchangeQuery {
+  client: string;
+}
+
 export interface TokenExchangePayload {
   token: string;
-  clientId?: string;
 }
 
 interface AuthCodeEntry {
@@ -140,90 +137,68 @@ export const ssoServices = {
   },
 
   exchangeToken: async (
-    payload: TokenExchangePayload,
+    jwt: FastifyInstance["jwt"],
+    client: string,
+    token: string,
   ): Promise<AuthResponse> => {
-    pruneExpiredCodes();
-
-    const unsafePayload = decodeJwtPayloadUnsafe(payload.token);
-    if (
-      !unsafePayload ||
-      typeof unsafePayload.code !== "string" ||
-      unsafePayload.code.trim().length === 0
-    ) {
-      throw new SsoError(401, "Invalid token: missing authorization code");
-    }
-
-    const code = unsafePayload.code;
-    const entry = authorizationCodes.get(code);
-    if (!entry) {
-      throw new SsoError(401, "Invalid or expired authorization code");
-    }
-
-    if (entry.expiresAt <= Date.now()) {
-      authorizationCodes.delete(code);
-      throw new SsoError(401, "Authorization code has expired");
-    }
-
-    if (payload.clientId !== undefined && payload.clientId !== entry.clientId) {
-      throw new SsoError(401, "Authorization code does not belong to client");
-    }
-
-    let app;
-    try {
-      app = await appRegisterServices.getByAppIdWithSecret(entry.clientId);
-    } catch (error) {
-      if (error instanceof LegacyAppSecretError) {
-        throw new SsoError(409, error.message);
-      }
-      throw error;
-    }
-
+    // 1. Get client app details and secret by client ID
+    const app = await appRegisterServices.getByAppIdWithSecret(client);
     if (!app) {
-      authorizationCodes.delete(code);
       throw new SsoError(404, "Client application not found");
     }
 
-    let verifiedPayload: Record<string, unknown>;
+    // 2. Verify and decode the client JWT with the same appSecret
+    let decoded: { code?: unknown };
     try {
-      verifiedPayload = verifyHs256Jwt(payload.token, app.appSecret);
+      decoded = jwt.verify<{ code?: unknown }>(token, { key: app.appSecret });
     } catch (error) {
-      if (error instanceof ClientJwtError) {
-        throw new SsoError(401, error.message);
+      const errCode =
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code: unknown }).code)
+          : "";
+      if (errCode === "FAST_JWT_EXPIRED") {
+        throw new SsoError(401, "Token has expired");
+      }
+      if (errCode.startsWith("FAST_JWT_")) {
+        throw new SsoError(401, "Invalid token");
       }
       throw error;
     }
 
-    if (verifiedPayload.code !== code) {
-      throw new SsoError(401, "Authorization code mismatch");
+    const code = decoded?.code;
+    if (typeof code !== "string" || !code) {
+      throw new SsoError(401, "Invalid token: missing authorization code");
     }
 
-    if (
-      verifiedPayload.clientId !== undefined &&
-      verifiedPayload.clientId !== entry.clientId
-    ) {
-      throw new SsoError(401, "Token clientId does not match authorization code");
+    // 3. Look up the saved code in memory and consume it
+    const entry = authorizationCodes.get(code);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      authorizationCodes.delete(code);
+      throw new SsoError(401, "Invalid or expired authorization code");
     }
-
-    // Consume code only after cryptographic verification succeeds
+    if (entry.clientId !== app.appId) {
+      throw new SsoError(401, "Authorization code does not belong to client");
+    }
     authorizationCodes.delete(code);
 
+    // 4. Load user details and return signed access token
     const user = await getUserWithRolesById(entry.userId);
     if (!user) {
       throw new SsoError(404, "User not found");
     }
 
     const expiresIn = getJwtExpiresInSeconds();
-    const accessToken = signHs256Jwt(
-      {
-        sub: String(user.id),
-        email: user.email,
-        name: user.name,
-        roles: user.roles,
-        clientId: app.appId,
-      },
-      app.appSecret,
+    const tokenPayload = {
+      sub: String(user.id),
+      email: user.email,
+      name: user.name,
+      roles: user.roles,
+      clientId: app.appId,
+    };
+    const accessToken = jwt.sign(tokenPayload, {
+      key: app.appSecret,
       expiresIn,
-    );
+    });
 
     return {
       accessToken,

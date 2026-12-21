@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { LegacyAppSecretError } from "../../shared/app-secret.js";
 import { appRegisterServices } from "../app-registers/app-register.services.js";
 import { authServices } from "../auth/auth.services.js";
 import ssoSchemas from "./sso.schemas.json" with { type: "json" };
@@ -7,6 +8,7 @@ import {
   SsoError,
   type SsoLoginPayload,
   type TokenExchangePayload,
+  type TokenExchangeQuery,
   ssoServices,
 } from "./sso.services.js";
 
@@ -128,15 +130,16 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // 3. Server-to-server token exchange: verify client JWT signed with appSecret, return user JWT signed with appSecret
-  app.post<{ Body: TokenExchangePayload }>(
+  // 3. Server-to-server token exchange: look up client appSecret from ?client=, verify client JWT, return user JWT signed with appSecret
+  app.post<{ Querystring: TokenExchangeQuery; Body: TokenExchangePayload }>(
     "/token",
     {
       schema: {
         tags: ["SSO"],
         summary: "Exchange authorization code JWT for access token",
         description:
-          "Server-to-server endpoint. Accepts an HS256 JWT signed with the client app's appSecret containing the authorization code. Verifies the JWT and single-use code, loads the user, and returns an access token JWT signed with the same appSecret.",
+          "Server-to-server endpoint. Accepts the client app ID via the `client` query parameter and an HS256 JWT signed with that client app's appSecret containing the authorization code in the body. Looks up the client app's secret to verify and decode the token, validates the single-use code, loads the user, and returns an access token JWT signed with the same appSecret.",
+        querystring: ssoSchemas.request.tokenQuery,
         body: ssoSchemas.request.tokenBody,
         response: {
           200: ssoSchemas.responses.token,
@@ -150,13 +153,20 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       try {
-        const result = await ssoServices.exchangeToken(request.body);
+        const result = await ssoServices.exchangeToken(
+          app.jwt,
+          request.query.client,
+          request.body.token,
+        );
         return reply.status(200).send(result);
       } catch (error) {
         if (error instanceof SsoError) {
           return reply
             .status(error.statusCode)
             .send({ message: error.message });
+        }
+        if (error instanceof LegacyAppSecretError) {
+          return reply.status(409).send({ message: error.message });
         }
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });

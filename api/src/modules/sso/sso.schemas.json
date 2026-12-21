@@ -25,11 +25,18 @@
       "required": ["clientId", "email", "password"],
       "additionalProperties": false
     },
+    "tokenQuery": {
+      "type": "object",
+      "properties": {
+        "client": { "type": "string", "minLength": 1, "maxLength": 255 }
+      },
+      "required": ["client"],
+      "additionalProperties": false
+    },
     "tokenBody": {
       "type": "object",
       "properties": {
-        "token": { "type": "string", "minLength": 1, "maxLength": 4096 },
-        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 }
+        "token": { "type": "string", "minLength": 1, "maxLength": 4096 }
       },
       "required": ["token"],
       "additionalProperties": false
