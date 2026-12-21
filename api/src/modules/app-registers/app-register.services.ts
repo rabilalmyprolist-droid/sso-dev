@@ -6,7 +6,10 @@ import {
   NewAppRegister,
   appRegister,
 } from "../../../database/schema.js";
-import { hashPassword } from "../../shared/password.js";
+import {
+  decryptAppSecret,
+  encryptAppSecret,
+} from "../../shared/app-secret.js";
 
 export type PublicAppRegister = Omit<AppRegister, "appSecret">;
 export type CreateAppRegisterPayload = Pick<
@@ -31,7 +34,7 @@ export const appRegisterServices = {
   create: async (payload: CreateAppRegisterPayload): Promise<AppRegister> => {
     const appId = generateAppId();
     const appSecret = generateAppSecret();
-    const hashedSecret = await hashPassword(appSecret);
+    const storedSecret = encryptAppSecret(appSecret);
 
     const [createdApp] = await db
       .insert(appRegister)
@@ -40,7 +43,7 @@ export const appRegisterServices = {
         redirectUrl: payload.redirectUrl,
         webHookUrl: payload.webHookUrl ?? null,
         appId,
-        appSecret: hashedSecret,
+        appSecret: storedSecret,
       })
       .returning(publicAppRegisterColumns);
 
@@ -67,6 +70,26 @@ export const appRegisterServices = {
     return app ?? null;
   },
 
+  getByAppId: async (appId: string): Promise<PublicAppRegister | null> => {
+    const [app] = await db
+      .select(publicAppRegisterColumns)
+      .from(appRegister)
+      .where(eq(appRegister.appId, appId));
+    return app ?? null;
+  },
+
+  getByAppIdWithSecret: async (appId: string): Promise<AppRegister | null> => {
+    const [app] = await db
+      .select()
+      .from(appRegister)
+      .where(eq(appRegister.appId, appId));
+    if (!app) return null;
+    return {
+      ...app,
+      appSecret: decryptAppSecret(app.appSecret),
+    };
+  },
+
   update: async (
     id: number,
     payload: UpdateAppRegisterPayload,
@@ -90,11 +113,11 @@ export const appRegisterServices = {
 
   rotateSecret: async (id: number): Promise<AppRegister | null> => {
     const appSecret = generateAppSecret();
-    const hashedSecret = await hashPassword(appSecret);
+    const storedSecret = encryptAppSecret(appSecret);
 
     const [updatedApp] = await db
       .update(appRegister)
-      .set({ appSecret: hashedSecret })
+      .set({ appSecret: storedSecret })
       .where(eq(appRegister.id, id))
       .returning(publicAppRegisterColumns);
 

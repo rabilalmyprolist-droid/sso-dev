@@ -1,0 +1,81 @@
+{
+  "request": {
+    "authorizeQuery": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "state": { "type": "string", "maxLength": 512 }
+      },
+      "required": ["clientId"],
+      "additionalProperties": false
+    },
+    "loginBody": {
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 255
+        },
+        "password": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "state": { "type": "string", "maxLength": 512 }
+      },
+      "required": ["clientId", "email", "password"],
+      "additionalProperties": false
+    },
+    "tokenBody": {
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 255 }
+      },
+      "required": ["token"],
+      "additionalProperties": false
+    }
+  },
+  "responses": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "token": {
+      "type": "object",
+      "properties": {
+        "accessToken": { "type": "string" },
+        "tokenType": { "type": "string", "enum": ["Bearer"] },
+        "expiresIn": { "type": "integer" },
+        "user": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer" },
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" },
+            "profilePicture": { "type": ["string", "null"] },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["superadmin", "admin", "user"]
+              }
+            },
+            "createdAt": { "type": "string" }
+          },
+          "required": [
+            "id",
+            "name",
+            "email",
+            "profilePicture",
+            "roles",
+            "createdAt"
+          ]
+        }
+      },
+      "required": ["accessToken", "tokenType", "expiresIn", "user"]
+    }
+  }
+}

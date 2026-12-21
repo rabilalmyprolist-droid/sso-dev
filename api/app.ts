@@ -11,6 +11,7 @@ import { userRouters } from "./src/modules/users/user.routers.js";
 import { roleRouters } from "./src/modules/roles/role.routers.js";
 import { appRegisterRouters } from "./src/modules/app-registers/app-register.routers.js";
 import { authRouters } from "./src/modules/auth/auth.routers.js";
+import { ssoRouters } from "./src/modules/sso/sso.routers.js";
 
 const envToLogger = {
   development: {
@@ -41,6 +42,10 @@ await app.register(swagger, {
     },
     tags: [
       { name: "Auth", description: "Authentication endpoints" },
+      {
+        name: "SSO",
+        description: "Single Sign-On authorization and token exchange endpoints",
+      },
       { name: "Users", description: "User management endpoints" },
       { name: "Roles", description: "Role management endpoints" },
       {
@@ -98,6 +103,7 @@ app.get(
 );
 
 await app.register(authRouters, { prefix: "/auth" });
+await app.register(ssoRouters, { prefix: "/sso" });
 await app.register(userRouters, { prefix: "/users" });
 await app.register(roleRouters, { prefix: "/roles" });
 await app.register(appRegisterRouters, { prefix: "/app-registers" });
