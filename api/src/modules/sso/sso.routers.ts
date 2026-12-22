@@ -1,7 +1,16 @@
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { LegacyAppSecretError } from "../../shared/app-secret.js";
+import {
+  type AuthJwtPayload,
+  getJwtExpiresInSeconds,
+} from "../../shared/auth.middleware.js";
+import {
+  clearSessionCookie,
+  getSessionCookie,
+  setSessionCookie,
+} from "../../shared/cookie.js";
 import { appRegisterServices } from "../app-registers/app-register.services.js";
-import { authServices } from "../auth/auth.services.js";
+import { type PublicAuthUser, authServices } from "../auth/auth.services.js";
 import ssoSchemas from "./sso.schemas.json" with { type: "json" };
 import {
   type AuthorizeQuery,
@@ -13,6 +22,23 @@ import {
   type TokenExchangeQuery,
   ssoServices,
 } from "./sso.services.js";
+
+const issueSsoSessionCookie = async (
+  reply: FastifyReply,
+  user: PublicAuthUser,
+): Promise<void> => {
+  const expiresIn = getJwtExpiresInSeconds();
+  const sessionToken = await reply.jwtSign(
+    {
+      sub: String(user.id),
+      email: user.email,
+      roles: user.roles,
+    },
+    { expiresIn },
+  );
+  setSessionCookie(reply, sessionToken, expiresIn);
+  reply.header("Cache-Control", "no-store");
+};
 
 const isUniqueConstraintError = (error: unknown): boolean => {
   if (!error || typeof error !== "object") return false;
@@ -52,7 +78,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // 1. Entry point from client app: validate clientId and redirect to SSO login UI
+  // 1. Entry point from client app: validate clientId, reuse SSO session cookie if valid, else redirect to SSO login UI
   app.get<{ Querystring: AuthorizeQuery }>(
     "/authorize",
     {
@@ -60,11 +86,12 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         tags: ["SSO"],
         summary: "Initiate SSO login",
         description:
-          "Validates the client ID and redirects the user to the SSO login screen with clientId in the query string.",
+          "Validates the client ID. If a valid HttpOnly SSO session cookie is present (and prompt is not 'login'), immediately issues a single-use authorization code and redirects back to the client redirectUrl. Otherwise redirects the user to the SSO login screen.",
         querystring: ssoSchemas.request.authorizeQuery,
         response: {
           302: {
-            description: "Redirect to SSO login screen",
+            description:
+              "Redirect to client callback URL with code (existing SSO session) or to SSO login screen",
             type: "null",
           },
           400: ssoSchemas.responses.error,
@@ -75,12 +102,48 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
     async (request, reply) => {
       try {
-        const { clientId, state } = request.query;
+        reply.header("Cache-Control", "no-store");
+
+        const { clientId, state, prompt } = request.query;
         const clientApp = await appRegisterServices.getByAppId(clientId);
         if (!clientApp) {
           return reply
             .status(404)
             .send({ message: "Client application not found" });
+        }
+
+        if (prompt !== "login") {
+          const sessionToken = getSessionCookie(request);
+          if (sessionToken) {
+            let sessionUserId: number | null = null;
+            try {
+              const payload = app.jwt.verify<AuthJwtPayload>(sessionToken);
+              const parsedId = Number(payload.sub);
+              if (Number.isInteger(parsedId) && parsedId > 0) {
+                sessionUserId = parsedId;
+              }
+            } catch {
+              sessionUserId = null;
+            }
+
+            if (
+              sessionUserId !== null &&
+              (await ssoServices.userExists(sessionUserId))
+            ) {
+              const code = ssoServices.createAuthorizationCode(
+                clientApp.appId,
+                sessionUserId,
+              );
+              const redirectTarget = ssoServices.buildClientRedirectUrl(
+                clientApp.redirectUrl,
+                code,
+                state,
+              );
+              return reply.redirect(redirectTarget);
+            }
+
+            clearSessionCookie(reply);
+          }
         }
 
         const loginUrl = ssoServices.buildLoginRedirectUrl(
@@ -135,7 +198,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // 2. Credential verification: issue single-use code and redirect to client redirectUrl
+  // 2. Credential verification: set SSO session cookie, issue single-use code, and redirect to client redirectUrl
   app.post<{ Body: SsoLoginPayload }>(
     "/login",
     {
@@ -143,7 +206,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         tags: ["SSO"],
         summary: "Authenticate user and redirect with authorization code",
         description:
-          "Validates user credentials against the database, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
+          "Validates user credentials against the database, sets an HttpOnly SSO session cookie, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
         body: ssoSchemas.request.loginBody,
         response: {
           200: ssoSchemas.responses.redirect,
@@ -175,6 +238,8 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
             .send({ message: "Invalid email or password" });
         }
 
+        await issueSsoSessionCookie(reply, user);
+
         const code = ssoServices.createAuthorizationCode(
           clientApp.appId,
           user.id,
@@ -195,7 +260,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // 2b. Account creation via SSO: create user, issue single-use code, and redirect to client redirectUrl
+  // 2b. Account creation via SSO: create user, set SSO session cookie, issue single-use code, and redirect to client redirectUrl
   app.post<{ Body: SsoSignUpPayload }>(
     "/sign-up",
     {
@@ -203,7 +268,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         tags: ["SSO"],
         summary: "Register user via SSO and redirect with authorization code",
         description:
-          "Creates a new user account with the default 'user' role, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
+          "Creates a new user account with the default 'user' role, sets an HttpOnly SSO session cookie, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
         body: ssoSchemas.request.signUpBody,
         response: {
           200: ssoSchemas.responses.redirect,
@@ -229,6 +294,9 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         }
 
         const user = await authServices.signUp({ name, email, password });
+
+        await issueSsoSessionCookie(reply, user);
+
         const code = ssoServices.createAuthorizationCode(
           clientApp.appId,
           user.id,
@@ -249,6 +317,26 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });
       }
+    },
+  );
+
+  // 2c. Clear SSO session cookie
+  app.post(
+    "/logout",
+    {
+      schema: {
+        tags: ["SSO"],
+        summary: "Clear SSO session cookie",
+        description: "Logs the user out of the SSO service by clearing the HttpOnly SSO session cookie.",
+        response: {
+          200: ssoSchemas.responses.message,
+        },
+      },
+    },
+    async (_request, reply) => {
+      clearSessionCookie(reply);
+      reply.header("Cache-Control", "no-store");
+      return reply.status(200).send({ message: "Logged out" });
     },
   );
 

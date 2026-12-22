@@ -4,7 +4,8 @@
       "type": "object",
       "properties": {
         "clientId": { "type": "string", "minLength": 1, "maxLength": 255 },
-        "state": { "type": "string", "maxLength": 512 }
+        "state": { "type": "string", "maxLength": 512 },
+        "prompt": { "type": "string", "enum": ["login"] }
       },
       "required": ["clientId"],
       "additionalProperties": false
@@ -84,6 +85,13 @@
       "required": ["redirectUrl"]
     },
     "error": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
+    "message": {
       "type": "object",
       "properties": {
         "message": { "type": "string" }

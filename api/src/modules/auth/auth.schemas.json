@@ -39,6 +39,13 @@
       },
       "required": ["message"]
     },
+    "message": {
+      "type": "object",
+      "properties": {
+        "message": { "type": "string" }
+      },
+      "required": ["message"]
+    },
     "auth": {
       "type": "object",
       "properties": {

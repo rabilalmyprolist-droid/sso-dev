@@ -86,6 +86,11 @@ The API reads environment variables directly from `process.env` (**it does not a
 | `APP_SECRET_ENCRYPTION_KEY` | No                | Falls back to `JWT_SECRET`     | Optional dedicated key used for AES-256-GCM encryption of registered client app secrets at rest.                           |
 | `SSO_UI_URL`                | No                | `http://localhost:5173`        | Base URL of the SSO UI where `GET /sso/authorize` redirects users (`/#/sso/login`).                                        |
 | `SSO_CODE_TTL_SECONDS`      | No                | `300`                          | Lifetime of single-use SSO authorization codes in seconds (must be a positive integer).                                    |
+| `SSO_COOKIE_NAME`           | No                | `sso_session`                  | Name of the `HttpOnly` SSO session cookie set on login/sign-up.                                                            |
+| `SSO_COOKIE_PATH`           | No                | `/`                            | `Path` attribute for the SSO session cookie.                                                                               |
+| `SSO_COOKIE_DOMAIN`         | No                | Unset (host-only)              | Optional `Domain` attribute for sharing the SSO session cookie across subdomains in production.                            |
+| `SSO_COOKIE_SAMESITE`       | No                | `lax`                          | `SameSite` attribute (`lax`, `strict`, or `none`). `none` requires `SSO_COOKIE_SECURE=true`.                               |
+| `SSO_COOKIE_SECURE`         | No                | `true` in `production`, `false` otherwise | Sets the `Secure` attribute on the SSO session cookie (HTTPS only).                                             |
 | `DATABASE_URL`              | No                | `./database/app.db`            | Path to the SQLite database file (also supports `file:` prefix).                                                           |
 | `NODE_ENV`                  | No                | Set to `development` by `dev`  | Controls logging (`pino-pretty` in development) and enforces `JWT_SECRET` / encryption key in `production`.                |
 
@@ -183,13 +188,13 @@ bun run preview
 | ---------------- | ----------------------------- | -------------------------------------------------------------------------------- |
 | `GET /`          | Public                        | Root health check                                                                |
 | `GET /docs`      | Public                        | Swagger UI documentation                                                         |
-| `/auth`          | Public                        | `POST /auth/sign-up`, `POST /auth/login` (SSO Console authentication)            |
-| `/sso`           | Public                        | Client SSO flow: `/authorize`, `/client`, `/login`, `/sign-up`, and `/token`     |
+| `/auth`          | Public                        | `POST /auth/sign-up`, `POST /auth/login`, `POST /auth/logout` (SSO Console authentication + session cookie) |
+| `/sso`           | Public                        | Client SSO flow: `/authorize`, `/client`, `/login`, `/sign-up`, `/logout`, and `/token` |
 | `/app-registers` | `superadmin`, `admin`, `user` | Manage registered client apps and rotate secrets                                 |
 | `/users`         | `superadmin`, `admin`         | List, search, create, update, and delete users                                   |
 | `/roles`         | `superadmin`                  | List, assign, update, and delete user roles                                      |
 
-All protected routes require an `Authorization: Bearer <token>` header.
+All protected routes accept either an `Authorization: Bearer <token>` header or the `HttpOnly` `sso_session` cookie set on login/sign-up.
 
 New accounts created via `POST /auth/sign-up` (or `POST /sso/sign-up`) are automatically assigned the **`user`** role. To access `/users` or `/roles` on a fresh database, promote a user's row in the `roles` table (using SQLite/Drizzle tooling) to `admin` or `superadmin`, then log in again to get a token with the updated role.
 
@@ -479,10 +484,11 @@ export function verifySsoAccessToken(accessToken: string): SsoAccessTokenPayload
 
 | Method & Path       | Auth   | Purpose                                                                                                                            |
 | ------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /sso/authorize` | Public | Query: `clientId` (required), `state` (optional). Redirects (`302`) to `<SSO_UI_URL>/#/sso/login?clientId=...&state=...`.          |
+| `GET /sso/authorize` | Public | Query: `clientId` (required), `state` (optional), `prompt=login` (optional). If a valid `sso_session` cookie exists (and `prompt` is not `login`), redirects (`302`) directly to `redirectUrl?code=...&state=...`; otherwise redirects to `<SSO_UI_URL>/#/sso/login?clientId=...&state=...`. |
 | `GET /sso/client`   | Public | Query: `clientId` (required). Returns `{ appId, name }` for rendering the SSO login/sign-up pages.                                 |
-| `POST /sso/login`   | Public | Body: `{ clientId, email, password, state? }` (JSON or form-urlencoded). Issues a code and redirects (`302`) or returns `200 { redirectUrl }` when `Accept: application/json`. |
-| `POST /sso/sign-up` | Public | Body: `{ clientId, name, email, password, state? }`. Creates a `user` account, issues a code, and redirects (`302`) or returns `200 { redirectUrl }` when `Accept: application/json`. |
+| `POST /sso/login`   | Public | Body: `{ clientId, email, password, state? }` (JSON or form-urlencoded). Sets the `HttpOnly` `sso_session` cookie, issues a code, and redirects (`302`) or returns `200 { redirectUrl }` when `Accept: application/json`. |
+| `POST /sso/sign-up` | Public | Body: `{ clientId, name, email, password, state? }`. Creates a `user` account, sets the `HttpOnly` `sso_session` cookie, issues a code, and redirects (`302`) or returns `200 { redirectUrl }` when `Accept: application/json`. |
+| `POST /sso/logout`  | Public | Clears the `HttpOnly` `sso_session` cookie and returns `200 { message }`.                                                          |
 | `POST /sso/token`   | JWT    | Query: `client` (`appId`, required). Body: `{ token }` (HS256 JWT containing `{ code }` signed with `appSecret`). Returns `{ accessToken, tokenType, expiresIn, user }`. |
 
 ### Common Token Exchange Errors

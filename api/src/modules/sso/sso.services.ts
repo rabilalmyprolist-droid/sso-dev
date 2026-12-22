@@ -13,6 +13,7 @@ const DEFAULT_SSO_UI_URL = "http://localhost:5173";
 export interface AuthorizeQuery {
   clientId: string;
   state?: string;
+  prompt?: "login";
 }
 
 export interface ClientQuery {
@@ -145,6 +146,14 @@ export const ssoServices = {
     });
 
     return code;
+  },
+
+  userExists: async (userId: number): Promise<boolean> => {
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId));
+    return Boolean(user);
   },
 
   exchangeToken: async (

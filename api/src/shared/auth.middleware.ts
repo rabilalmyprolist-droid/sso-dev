@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import "@fastify/jwt";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { getSessionCookie } from "./cookie.js";
 
 const DEFAULT_EXPIRES_IN_SECONDS = 3600;
 
@@ -80,28 +81,57 @@ export const requireAuth = async (
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<void> => {
-  try {
-    await request.jwtVerify();
-  } catch (error) {
-    const code =
-      error && typeof error === "object" && "code" in error
-        ? String((error as { code: unknown }).code)
-        : "";
+  const hasAuthHeader =
+    typeof request.headers.authorization === "string" &&
+    request.headers.authorization.length > 0;
 
-    if (
-      code === "FST_JWT_NO_AUTHORIZATION_IN_HEADER" ||
-      code === "FST_JWT_BAD_REQUEST"
-    ) {
+  if (hasAuthHeader) {
+    try {
+      await request.jwtVerify();
+    } catch (error) {
+      const code =
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code: unknown }).code)
+          : "";
+
+      if (
+        code === "FST_JWT_NO_AUTHORIZATION_IN_HEADER" ||
+        code === "FST_JWT_BAD_REQUEST"
+      ) {
+        return reply
+          .status(401)
+          .send({ message: "Missing or invalid Bearer token" });
+      }
+
+      if (code === "FST_JWT_AUTHORIZATION_TOKEN_EXPIRED") {
+        return reply.status(401).send({ message: "Token has expired" });
+      }
+
+      return reply.status(401).send({ message: "Invalid or expired token" });
+    }
+  } else {
+    const cookieToken = getSessionCookie(request);
+    if (!cookieToken) {
       return reply
         .status(401)
-        .send({ message: "Missing or invalid Bearer token" });
+        .send({ message: "Missing or invalid authentication token" });
     }
 
-    if (code === "FST_JWT_AUTHORIZATION_TOKEN_EXPIRED") {
-      return reply.status(401).send({ message: "Token has expired" });
-    }
+    try {
+      const payload = request.server.jwt.verify<AuthJwtPayload>(cookieToken);
+      request.user = formatJwtUser(payload);
+    } catch (error) {
+      const code =
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code: unknown }).code)
+          : "";
 
-    return reply.status(401).send({ message: "Invalid or expired token" });
+      if (code === "FAST_JWT_EXPIRED") {
+        return reply.status(401).send({ message: "Token has expired" });
+      }
+
+      return reply.status(401).send({ message: "Invalid or expired token" });
+    }
   }
 
   if (!isValidAuthenticatedUser(request.user)) {

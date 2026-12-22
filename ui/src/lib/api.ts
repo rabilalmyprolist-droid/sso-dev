@@ -53,6 +53,7 @@ async function request<T>(
   const response = await fetch(`${API_BASE}${path}`, {
     ...rest,
     headers,
+    credentials: "include",
   });
 
   if (response.status === 401 && !skipAuth && unauthorizedHandler) {
@@ -100,6 +101,12 @@ export const authApi = {
     request<AuthResponse>("/auth/sign-up", {
       method: "POST",
       body: JSON.stringify(payload),
+      skipAuth: true,
+    }),
+
+  logout: () =>
+    request<{ message: string }>("/auth/logout", {
+      method: "POST",
       skipAuth: true,
     }),
 };

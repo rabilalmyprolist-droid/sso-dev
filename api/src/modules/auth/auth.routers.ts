@@ -1,5 +1,6 @@
 import { FastifyPluginAsync, FastifyReply } from "fastify";
 import { getJwtExpiresInSeconds } from "../../shared/auth.middleware.js";
+import { clearSessionCookie, setSessionCookie } from "../../shared/cookie.js";
 import authSchemas from "./auth.schemas.json" with { type: "json" };
 import {
   AuthResponse,
@@ -42,6 +43,9 @@ const createAuthResponse = async (
     { expiresIn },
   );
 
+  setSessionCookie(reply, accessToken, expiresIn);
+  reply.header("Cache-Control", "no-store");
+
   return {
     accessToken,
     tokenType: "Bearer",
@@ -58,7 +62,7 @@ export const authRouters: FastifyPluginAsync = async (app) => {
         tags: ["Auth"],
         summary: "Sign up",
         description:
-          "Creates a new user account with the default 'user' role and returns a JWT access token.",
+          "Creates a new user account with the default 'user' role, sets an HttpOnly SSO session cookie, and returns a JWT access token.",
         body: authSchemas.request.signUpBody,
         response: {
           201: authSchemas.responses.auth,
@@ -90,7 +94,7 @@ export const authRouters: FastifyPluginAsync = async (app) => {
         tags: ["Auth"],
         summary: "Login",
         description:
-          "Authenticates a user with email and password and returns a JWT access token.",
+          "Authenticates a user with email and password, sets an HttpOnly SSO session cookie, and returns a JWT access token.",
         body: authSchemas.request.loginBody,
         response: {
           200: authSchemas.responses.auth,
@@ -114,6 +118,25 @@ export const authRouters: FastifyPluginAsync = async (app) => {
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });
       }
+    },
+  );
+
+  app.post(
+    "/logout",
+    {
+      schema: {
+        tags: ["Auth"],
+        summary: "Logout",
+        description: "Clears the HttpOnly SSO session cookie.",
+        response: {
+          200: authSchemas.responses.message,
+        },
+      },
+    },
+    async (_request, reply) => {
+      clearSessionCookie(reply);
+      reply.header("Cache-Control", "no-store");
+      return reply.status(200).send({ message: "Logged out" });
     },
   );
 };

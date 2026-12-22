@@ -7,6 +7,7 @@ import {
   getJwtExpiresInSeconds,
   getJwtSecret,
 } from "./src/shared/auth.middleware.js";
+import { getSessionCookieName } from "./src/shared/cookie.js";
 import { userRouters } from "./src/modules/users/user.routers.js";
 import { roleRouters } from "./src/modules/roles/role.routers.js";
 import { appRegisterRouters } from "./src/modules/app-registers/app-register.routers.js";
@@ -59,6 +60,11 @@ await app.register(swagger, {
           type: "http",
           scheme: "bearer",
           bearerFormat: "JWT",
+        },
+        cookieAuth: {
+          type: "apiKey",
+          in: "cookie",
+          name: getSessionCookieName(),
         },
       },
     },

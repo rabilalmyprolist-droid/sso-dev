@@ -84,6 +84,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignore storage errors
     }
+    void authApi.logout().catch(() => {
+      // ignore logout request errors
+    });
   }, []);
 
   useEffect(() => {
