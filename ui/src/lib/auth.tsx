@@ -12,7 +12,7 @@ import type { AuthResponse, AuthUser, UserRole } from "../types";
 import { authApi, configureApiClient } from "./api";
 
 interface StoredSession {
-  accessToken: string;
+  accessToken?: string;
   expiresAt: number;
   user: AuthUser;
 }
@@ -21,6 +21,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   token: string | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   hasRole: (...roles: UserRole[]) => boolean;
@@ -36,6 +37,14 @@ interface AuthContextValue {
 
 const STORAGE_KEY = "sso_session";
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const removeStoredSession = () => {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
 
 const loadSession = (): StoredSession | null => {
   try {
@@ -72,18 +81,15 @@ const persistSession = (response: AuthResponse): StoredSession => {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<StoredSession | null>(loadSession);
-  const tokenRef = useRef<string | null>(session?.accessToken ?? null);
+  const [session, setSession] = useState<StoredSession | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const tokenRef = useRef<string | null>(null);
   tokenRef.current = session?.accessToken ?? null;
 
   const logout = useCallback(() => {
     setSession(null);
     tokenRef.current = null;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore storage errors
-    }
+    removeStoredSession();
     void authApi.logout().catch(() => {
       // ignore logout request errors
     });
@@ -95,6 +101,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       onUnauthorized: logout,
     });
   }, [logout]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreSession = async () => {
+      // 1. Prefer an active HttpOnly SSO session cookie if present
+      try {
+        const cookieSession = await authApi.me({ skipAuth: true });
+        if (cancelled) return;
+        removeStoredSession();
+        tokenRef.current = null;
+        setSession({
+          expiresAt: Date.now() + cookieSession.expiresIn * 1000,
+          user: cookieSession.user,
+        });
+        setIsLoading(false);
+        return;
+      } catch {
+        // No valid cookie session; fall back to localStorage token if present
+      }
+
+      if (cancelled) return;
+
+      const stored = loadSession();
+      if (!stored?.accessToken) {
+        setSession(null);
+        tokenRef.current = null;
+        setIsLoading(false);
+        return;
+      }
+
+      tokenRef.current = stored.accessToken;
+      try {
+        const verified = await authApi.me({ skipAuth: false });
+        if (cancelled) return;
+        setSession({
+          accessToken: stored.accessToken,
+          expiresAt: Date.now() + verified.expiresIn * 1000,
+          user: verified.user,
+        });
+      } catch {
+        if (cancelled) return;
+        setSession(null);
+        tokenRef.current = null;
+        removeStoredSession();
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void restoreSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -135,6 +199,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       token: session?.accessToken ?? null,
       isAuthenticated: Boolean(user),
+      isLoading,
       isAdmin: hasRole("admin", "superadmin"),
       isSuperAdmin: hasRole("superadmin"),
       hasRole,
@@ -142,7 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       logout,
     };
-  }, [session, login, signUp, logout]);
+  }, [session, isLoading, login, signUp, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

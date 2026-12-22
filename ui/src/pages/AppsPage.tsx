@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import {
   AlertTriangle,
   AppWindow,
@@ -7,9 +15,19 @@ import {
   Plus,
   Search,
   Trash2,
+  Upload,
   Webhook,
+  X,
 } from "lucide-react";
-import { ApiError, appsApi } from "../lib/api";
+
+const ALLOWED_LOGO_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_LOGO_BYTES = 512 * 1024;
+import { ApiError, appsApi, resolveLogoUrl } from "../lib/api";
 import type { AppRegister, AppRegisterWithSecret } from "../types";
 import {
   Button,
@@ -40,8 +58,10 @@ export function AppsPage() {
   const [name, setName] = useState("");
   const [redirectUrl, setRedirectUrl] = useState("");
   const [webHookUrl, setWebHookUrl] = useState("");
+  const [logo, setLogo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   // One-time secret reveal modal
   const [secretApp, setSecretApp] = useState<AppRegisterWithSecret | null>(null);
@@ -93,6 +113,8 @@ export function AppsPage() {
     setName("");
     setRedirectUrl("");
     setWebHookUrl("");
+    setLogo(null);
+    if (logoInputRef.current) logoInputRef.current.value = "";
     setFormError(null);
     setFormOpen(true);
   };
@@ -102,8 +124,44 @@ export function AppsPage() {
     setName(app.name);
     setRedirectUrl(app.redirectUrl);
     setWebHookUrl(app.webHookUrl ?? "");
+    setLogo(app.logo ?? null);
+    if (logoInputRef.current) logoInputRef.current.value = "";
     setFormError(null);
     setFormOpen(true);
+  };
+
+  const handleLogoChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_LOGO_TYPES.has(file.type)) {
+      setFormError("App logo must be a PNG, JPEG, WebP, or GIF image.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_LOGO_BYTES) {
+      setFormError("App logo must be 512 KB or smaller.");
+      e.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setLogo(reader.result);
+        setFormError(null);
+      }
+    };
+    reader.onerror = () => {
+      setFormError("Failed to read logo file. Please try again.");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogo(null);
+    if (logoInputRef.current) logoInputRef.current.value = "";
   };
 
   const handleSave = async (e: FormEvent) => {
@@ -121,6 +179,7 @@ export function AppsPage() {
           name?: string;
           redirectUrl?: string;
           webHookUrl?: string | null;
+          logo?: string | null;
         } = {};
 
         if (trimmedName !== editingApp.name) payload.name = trimmedName;
@@ -130,6 +189,9 @@ export function AppsPage() {
         const nextWebhook = trimmedWebhook === "" ? null : trimmedWebhook;
         if (nextWebhook !== editingApp.webHookUrl) {
           payload.webHookUrl = nextWebhook;
+        }
+        if (logo !== (editingApp.logo ?? null)) {
+          payload.logo = logo;
         }
 
         if (Object.keys(payload).length === 0) {
@@ -148,6 +210,7 @@ export function AppsPage() {
           name: trimmedName,
           redirectUrl: trimmedRedirect,
           webHookUrl: trimmedWebhook === "" ? null : trimmedWebhook,
+          logo,
         });
         const { appSecret: _, ...publicApp } = created;
         setApps((prev) => [...prev, publicApp]);
@@ -272,7 +335,20 @@ export function AppsPage() {
                     className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                   >
                     <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">
-                      {app.name}
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                          {app.logo ? (
+                            <img
+                              src={resolveLogoUrl(app.logo) ?? undefined}
+                              alt={`${app.name} logo`}
+                              className="h-full w-full object-contain p-0.5"
+                            />
+                          ) : (
+                            <AppWindow className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                          )}
+                        </div>
+                        <span className="truncate">{app.name}</span>
+                      </div>
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-1.5">
@@ -364,6 +440,62 @@ export function AppsPage() {
               onDismiss={() => setFormError(null)}
             />
           )}
+
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+              App logo (optional)
+            </label>
+            <div className="flex items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/40">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-white">
+                {logo ? (
+                  <img
+                    src={resolveLogoUrl(logo) ?? undefined}
+                    alt="App logo preview"
+                    className="h-full w-full object-contain p-1"
+                  />
+                ) : (
+                  <AppWindow className="h-6 w-6 text-slate-400" />
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleLogoChange}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {logo ? "Change logo" : "Upload logo"}
+                  </Button>
+                  {logo && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleRemoveLogo}
+                      className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  PNG, JPG, WebP, or GIF up to 512 KB. Shown on the SSO sign-in
+                  and sign-up screens.
+                </p>
+              </div>
+            </div>
+          </div>
 
           <Input
             label="Application name"

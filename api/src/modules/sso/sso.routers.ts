@@ -190,6 +190,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         return reply.status(200).send({
           appId: clientApp.appId,
           name: clientApp.name,
+          logo: clientApp.logo ?? null,
         });
       } catch (error) {
         request.log.error(error);

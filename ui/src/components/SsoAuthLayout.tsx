@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, AppWindow, Loader2, Moon, ShieldCheck, Sun } from "lucide-react";
-import { ApiError, ssoApi } from "../lib/api";
+import { ApiError, resolveLogoUrl, ssoApi } from "../lib/api";
 import { useTheme } from "../lib/theme";
 import type { SsoClientInfo } from "../types";
 
@@ -84,21 +84,7 @@ export function SsoAuthLayout({
       </button>
 
       <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 shadow-lg shadow-indigo-500/25">
-            <ShieldCheck className="h-6 w-6 text-white" />
-          </div>
-          <div>
-            <div className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Single Sign-On
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Secure identity provider
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-10 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" />
@@ -120,9 +106,21 @@ export function SsoAuthLayout({
             </div>
           ) : (
             <>
-              <div className="mb-6">
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-                  <AppWindow className="h-3.5 w-3.5" />
+              <div className="mb-6 flex flex-col items-center text-center">
+                {client.logo ? (
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-white">
+                    <img
+                      src={resolveLogoUrl(client.logo) ?? undefined}
+                      alt={`${client.name} logo`}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/25">
+                    <AppWindow className="h-7 w-7" />
+                  </div>
+                )}
+                <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
                   <span>{client.name}</span>
                 </div>
                 <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
@@ -144,9 +142,10 @@ export function SsoAuthLayout({
           )}
         </div>
 
-        <p className="mt-6 text-center text-xs text-slate-400 dark:text-slate-500">
-          You will be redirected back to your application after continuing.
-        </p>
+        <div className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>Secured by Single Sign-On</span>
+        </div>
       </div>
     </div>
   );

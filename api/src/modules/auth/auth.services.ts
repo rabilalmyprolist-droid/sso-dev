@@ -89,4 +89,23 @@ export const authServices = {
       roles: userRoleRows.map((row) => row.role),
     };
   },
+
+  getUserById: async (userId: number): Promise<PublicAuthUser | null> => {
+    const [user] = await db
+      .select(publicUserColumns)
+      .from(users)
+      .where(eq(users.id, userId));
+
+    if (!user) return null;
+
+    const userRoleRows = await db
+      .select({ role: roles.role })
+      .from(roles)
+      .where(eq(roles.userId, user.id));
+
+    return {
+      ...user,
+      roles: userRoleRows.map((row) => row.role),
+    };
+  },
 };

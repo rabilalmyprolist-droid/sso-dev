@@ -73,9 +73,10 @@
       "type": "object",
       "properties": {
         "appId": { "type": "string" },
-        "name": { "type": "string" }
+        "name": { "type": "string" },
+        "logo": { "type": ["string", "null"] }
       },
-      "required": ["appId", "name"]
+      "required": ["appId", "name", "logo"]
     },
     "redirect": {
       "type": "object",

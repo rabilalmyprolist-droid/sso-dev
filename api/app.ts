@@ -11,6 +11,7 @@ import { getSessionCookieName } from "./src/shared/cookie.js";
 import { userRouters } from "./src/modules/users/user.routers.js";
 import { roleRouters } from "./src/modules/roles/role.routers.js";
 import { appRegisterRouters } from "./src/modules/app-registers/app-register.routers.js";
+import { appLogoRouters } from "./src/modules/app-registers/app-logo.routers.js";
 import { authRouters } from "./src/modules/auth/auth.routers.js";
 import { ssoRouters } from "./src/modules/sso/sso.routers.js";
 
@@ -112,8 +113,11 @@ await app.register(authRouters, { prefix: "/auth" });
 await app.register(ssoRouters, { prefix: "/sso" });
 await app.register(userRouters, { prefix: "/users" });
 await app.register(roleRouters, { prefix: "/roles" });
+await app.register(appLogoRouters, { prefix: "/app-logos" });
 await app.register(appRegisterRouters, { prefix: "/app-registers" });
 
 app.listen({ port: 4000 }, (err, address) => {
+  console.log(process.env.NODE_ENV)
+  console.log(process.env.JWT_SECRET)
   console.log(`Server is running on ${address}`);
 });

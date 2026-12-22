@@ -19,12 +19,19 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export interface AuthSessionResponse {
+  expiresIn: number;
+  user: AuthUser;
+}
+
 export interface AppRegister {
   id: number;
   name: string;
   appId: string;
   redirectUrl: string;
   webHookUrl: string | null;
+  logo: string | null;
+  createdBy: number;
   createdAt: string;
 }
 
@@ -44,6 +51,7 @@ export type PageRoute = "overview" | "apps" | "users" | "roles";
 export interface SsoClientInfo {
   appId: string;
   name: string;
+  logo: string | null;
 }
 
 export interface SsoRedirectResponse {

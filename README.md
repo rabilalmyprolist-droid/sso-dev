@@ -92,6 +92,7 @@ The API reads environment variables directly from `process.env` (**it does not a
 | `SSO_COOKIE_SAMESITE`       | No                | `lax`                          | `SameSite` attribute (`lax`, `strict`, or `none`). `none` requires `SSO_COOKIE_SECURE=true`.                               |
 | `SSO_COOKIE_SECURE`         | No                | `true` in `production`, `false` otherwise | Sets the `Secure` attribute on the SSO session cookie (HTTPS only).                                             |
 | `DATABASE_URL`              | No                | `./database/app.db`            | Path to the SQLite database file (also supports `file:` prefix).                                                           |
+| `LOGO_UPLOAD_DIR`           | No                | `./uploads/logos`              | Directory on the server where uploaded app logo images are stored (served publicly at `/app-logos/:filename`).             |
 | `NODE_ENV`                  | No                | Set to `development` by `dev`  | Controls logging (`pino-pretty` in development) and enforces `JWT_SECRET` / encryption key in `production`.                |
 
 #### UI (`ui/`)
@@ -173,6 +174,7 @@ bun run preview
 | `bun run start`       | Run the compiled server (`node dist/app.js`)              |
 | `bun run db:generate` | Generate Drizzle SQLite migrations into `api/drizzle/`    |
 | `bun run db:migrate`  | Apply generated migrations to the SQLite database         |
+| `bun run db:seed`     | Seed a `superadmin` user (idempotent; supports `SUPERADMIN_NAME`, `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`) |
 
 ### `ui/`
 

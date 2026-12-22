@@ -7,7 +7,7 @@ import {
   Users,
   Webhook,
 } from "lucide-react";
-import { ApiError, appsApi, rolesApi, usersApi } from "../lib/api";
+import { ApiError, appsApi, resolveLogoUrl, rolesApi, usersApi } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import type { AppRegister, PageRoute } from "../types";
 import {
@@ -212,12 +212,25 @@ export function OverviewPage({
                   key={app.id}
                   className="flex flex-col gap-2 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                      {app.name}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+                      {app.logo ? (
+                        <img
+                          src={resolveLogoUrl(app.logo) ?? undefined}
+                          alt={`${app.name} logo`}
+                          className="h-full w-full object-contain p-0.5"
+                        />
+                      ) : (
+                        <AppWindow className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                      )}
                     </div>
-                    <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      {app.redirectUrl}
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {app.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                        {app.redirectUrl}
+                      </div>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">

@@ -1,9 +1,6 @@
-api/node_modules/
-ui/node_modules/
-ui/dist
-api/dist
 api/drizzle
+api/uploads/
 api/database/app.db
-client1/*/node_modules/
-client1/*/.env
-client1/*/dist/
+**/node_modules/
+**.env
+**/dist/

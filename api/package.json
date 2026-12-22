@@ -5,11 +5,12 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "NODE_ENV=development bunx tsx watch app.ts",
+    "dev": "bunx --env-file=.env tsx watch app.ts",
     "build": "tsc",
-    "start": "node dist/app.js",
-    "db:generate": "bunx drizzle-kit generate",
-    "db:migrate": "bunx drizzle-kit migrate"
+    "start": "node --env-file=.env dist/app.js",
+    "db:generate": "bunx --env-file=.env drizzle-kit generate",
+    "db:migrate": "bunx --env-file=.env drizzle-kit migrate",
+    "db:seed": "bunx --env-file=.env tsx database/seed.ts"
   },
   "keywords": [],
   "author": "",

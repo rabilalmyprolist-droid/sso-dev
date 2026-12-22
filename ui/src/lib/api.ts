@@ -2,6 +2,7 @@ import type {
   AppRegister,
   AppRegisterWithSecret,
   AuthResponse,
+  AuthSessionResponse,
   PublicUser,
   RoleRecord,
   SsoClientInfo,
@@ -10,6 +11,20 @@ import type {
 } from "../types";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+
+export const resolveLogoUrl = (
+  logo: string | null | undefined,
+): string | null => {
+  if (!logo) return null;
+  if (
+    logo.startsWith("data:") ||
+    logo.startsWith("http://") ||
+    logo.startsWith("https://")
+  ) {
+    return logo;
+  }
+  return `${API_BASE}${logo.startsWith("/") ? "" : "/"}${logo}`;
+};
 
 export class ApiError extends Error {
   status: number;
@@ -104,6 +119,11 @@ export const authApi = {
       skipAuth: true,
     }),
 
+  me: (options?: { skipAuth?: boolean }) =>
+    request<AuthSessionResponse>("/auth/me", {
+      skipAuth: options?.skipAuth ?? false,
+    }),
+
   logout: () =>
     request<{ message: string }>("/auth/logout", {
       method: "POST",
@@ -154,6 +174,7 @@ export const appsApi = {
     name: string;
     redirectUrl: string;
     webHookUrl?: string | null;
+    logo?: string | null;
   }) =>
     request<AppRegisterWithSecret>("/app-registers", {
       method: "POST",
@@ -166,6 +187,7 @@ export const appsApi = {
       name?: string;
       redirectUrl?: string;
       webHookUrl?: string | null;
+      logo?: string | null;
     },
   ) =>
     request<AppRegister>(`/app-registers/${id}`, {

@@ -9,6 +9,10 @@
           "type": ["string", "null"],
           "format": "uri",
           "maxLength": 2048
+        },
+        "logo": {
+          "type": ["string", "null"],
+          "maxLength": 720000
         }
       },
       "required": ["name", "redirectUrl"],
@@ -23,6 +27,10 @@
           "type": ["string", "null"],
           "format": "uri",
           "maxLength": 2048
+        },
+        "logo": {
+          "type": ["string", "null"],
+          "maxLength": 720000
         }
       },
       "minProperties": 1,
@@ -68,9 +76,20 @@
         "appId": { "type": "string" },
         "redirectUrl": { "type": "string", "format": "uri" },
         "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+        "logo": { "type": ["string", "null"] },
+        "createdBy": { "type": "integer" },
         "createdAt": { "type": "string" }
       },
-      "required": ["id", "name", "appId", "redirectUrl", "webHookUrl", "createdAt"]
+      "required": [
+        "id",
+        "name",
+        "appId",
+        "redirectUrl",
+        "webHookUrl",
+        "logo",
+        "createdBy",
+        "createdAt"
+      ]
     },
     "appRegisterWithSecret": {
       "type": "object",
@@ -81,6 +100,8 @@
         "redirectUrl": { "type": "string", "format": "uri" },
         "appSecret": { "type": "string" },
         "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+        "logo": { "type": ["string", "null"] },
+        "createdBy": { "type": "integer" },
         "createdAt": { "type": "string" }
       },
       "required": [
@@ -90,6 +111,8 @@
         "redirectUrl",
         "appSecret",
         "webHookUrl",
+        "logo",
+        "createdBy",
         "createdAt"
       ]
     },
@@ -103,6 +126,8 @@
           "appId": { "type": "string" },
           "redirectUrl": { "type": "string", "format": "uri" },
           "webHookUrl": { "type": ["string", "null"], "format": "uri" },
+          "logo": { "type": ["string", "null"] },
+          "createdBy": { "type": "integer" },
           "createdAt": { "type": "string" }
         },
         "required": [
@@ -111,6 +136,8 @@
           "appId",
           "redirectUrl",
           "webHookUrl",
+          "logo",
+          "createdBy",
           "createdAt"
         ]
       }

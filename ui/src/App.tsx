@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { ThemeProvider } from "./lib/theme";
 import type { PageRoute } from "./types";
@@ -63,7 +64,7 @@ const buildSsoHash = (
 };
 
 function Dashboard() {
-  const { isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
+  const { isAuthenticated, isLoading, isAdmin, isSuperAdmin } = useAuth();
   const [location, setLocation] = useState<ParsedHashRoute>(parseLocation);
 
   useEffect(() => {
@@ -106,6 +107,17 @@ function Dashboard() {
         state={location.state}
         onSwitchToLogin={() => switchSsoMode("login")}
       />
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" />
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          Checking session...
+        </p>
+      </div>
     );
   }
 

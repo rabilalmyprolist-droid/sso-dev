@@ -1,6 +1,14 @@
 import { FastifyPluginAsync, FastifyReply } from "fastify";
-import { getJwtExpiresInSeconds } from "../../shared/auth.middleware.js";
-import { clearSessionCookie, setSessionCookie } from "../../shared/cookie.js";
+import {
+  type AuthJwtPayload,
+  getJwtExpiresInSeconds,
+  requireAuth,
+} from "../../shared/auth.middleware.js";
+import {
+  clearSessionCookie,
+  getSessionCookie,
+  setSessionCookie,
+} from "../../shared/cookie.js";
 import authSchemas from "./auth.schemas.json" with { type: "json" };
 import {
   AuthResponse,
@@ -114,6 +122,69 @@ export const authRouters: FastifyPluginAsync = async (app) => {
         }
         const result = await createAuthResponse(reply, user);
         return reply.status(200).send(result);
+      } catch (error) {
+        request.log.error(error);
+        return reply.status(500).send({ message: "Internal server error" });
+      }
+    },
+  );
+
+  app.get(
+    "/me",
+    {
+      onRequest: [requireAuth],
+      schema: {
+        tags: ["Auth"],
+        security: [{ bearerAuth: [] }, { cookieAuth: [] }],
+        summary: "Get current session user",
+        description:
+          "Returns the authenticated user and remaining session lifetime using either the Bearer token or the HttpOnly SSO session cookie.",
+        response: {
+          200: authSchemas.responses.me,
+          401: authSchemas.responses.error,
+          500: authSchemas.responses.error,
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        reply.header("Cache-Control", "no-store");
+
+        const authHeader = request.headers.authorization;
+        const usedCookie = !(
+          typeof authHeader === "string" && authHeader.length > 0
+        );
+
+        const user = await authServices.getUserById(request.user.id);
+        if (!user) {
+          if (usedCookie) {
+            clearSessionCookie(reply);
+          }
+          return reply.status(401).send({ message: "Invalid session" });
+        }
+
+        const token = usedCookie
+          ? getSessionCookie(request)
+          : authHeader.replace(/^Bearer\s+/i, "").trim();
+
+        let expiresIn = getJwtExpiresInSeconds();
+        if (token) {
+          const decoded = app.jwt.decode<AuthJwtPayload & { exp?: number }>(
+            token,
+          );
+          if (decoded && typeof decoded.exp === "number") {
+            const remaining = decoded.exp - Math.floor(Date.now() / 1000);
+            if (remaining <= 0) {
+              if (usedCookie) {
+                clearSessionCookie(reply);
+              }
+              return reply.status(401).send({ message: "Token has expired" });
+            }
+            expiresIn = remaining;
+          }
+        }
+
+        return reply.status(200).send({ expiresIn, user });
       } catch (error) {
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });
