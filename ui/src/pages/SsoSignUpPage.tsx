@@ -33,7 +33,16 @@ export function SsoSignUpPage({
         password,
         ...(state ? { state } : {}),
       });
-      window.location.assign(redirectUrl);
+      const parsedRedirect = new URL(redirectUrl);
+      if (
+        parsedRedirect.protocol !== "https:" &&
+        parsedRedirect.protocol !== "http:"
+      ) {
+        setError("Refused redirect to an unsafe URL scheme.");
+        setSubmitting(false);
+        return;
+      }
+      window.location.assign(parsedRedirect.toString());
     } catch (err) {
       setError(
         err instanceof ApiError

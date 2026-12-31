@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import db from "../../../database/index.js";
 import { roles, users } from "../../../database/schema.js";
 import { getJwtExpiresInSeconds } from "../../shared/auth.middleware.js";
+import { assertSafeHttpUrl } from "../../shared/url.js";
 import { appRegisterServices } from "../app-registers/app-register.services.js";
 import type { AuthResponse, PublicAuthUser } from "../auth/auth.services.js";
 
@@ -126,7 +127,8 @@ export const ssoServices = {
     code: string,
     state?: string,
   ): string => {
-    const target = new URL(redirectUrl);
+    const safeRedirectUrl = assertSafeHttpUrl(redirectUrl, "redirectUrl");
+    const target = new URL(safeRedirectUrl);
     target.searchParams.set("code", code);
     if (state !== undefined && state.length > 0) {
       target.searchParams.set("state", state);

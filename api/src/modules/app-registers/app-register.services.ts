@@ -14,6 +14,7 @@ import {
   deleteAppLogoFile,
   saveAppLogoFile,
 } from "../../shared/app-logo.js";
+import { assertSafeHttpUrl } from "../../shared/url.js";
 
 export type PublicAppRegister = Omit<AppRegister, "appSecret">;
 export type CreateAppRegisterPayload = Pick<
@@ -46,6 +47,12 @@ export const appRegisterServices = {
     payload: CreateAppRegisterPayload,
     createdBy: number,
   ): Promise<AppRegister> => {
+    const redirectUrl = assertSafeHttpUrl(payload.redirectUrl, "redirectUrl");
+    const webHookUrl =
+      payload.webHookUrl !== undefined && payload.webHookUrl !== null
+        ? assertSafeHttpUrl(payload.webHookUrl, "webHookUrl")
+        : null;
+
     const savedLogoPath =
       typeof payload.logo === "string" && payload.logo.trim() !== ""
         ? await saveAppLogoFile(payload.logo)
@@ -59,8 +66,8 @@ export const appRegisterServices = {
         .insert(appRegister)
         .values({
           name: payload.name,
-          redirectUrl: payload.redirectUrl,
-          webHookUrl: payload.webHookUrl ?? null,
+          redirectUrl,
+          webHookUrl,
           logo: savedLogoPath,
           createdBy,
           appId,
@@ -137,10 +144,16 @@ export const appRegisterServices = {
     const updates: UpdateAppRegisterPayload = {};
     if (payload.name !== undefined) updates.name = payload.name;
     if (payload.redirectUrl !== undefined) {
-      updates.redirectUrl = payload.redirectUrl;
+      updates.redirectUrl = assertSafeHttpUrl(
+        payload.redirectUrl,
+        "redirectUrl",
+      );
     }
     if (payload.webHookUrl !== undefined) {
-      updates.webHookUrl = payload.webHookUrl;
+      updates.webHookUrl =
+        payload.webHookUrl === null
+          ? null
+          : assertSafeHttpUrl(payload.webHookUrl, "webHookUrl");
     }
 
     let previousLogoPath: string | null = null;

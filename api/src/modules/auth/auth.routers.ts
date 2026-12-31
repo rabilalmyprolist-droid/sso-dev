@@ -66,6 +66,12 @@ export const authRouters: FastifyPluginAsync = async (app) => {
   app.post<{ Body: SignUpPayload }>(
     "/sign-up",
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: ["Auth"],
         summary: "Sign up",
@@ -76,6 +82,7 @@ export const authRouters: FastifyPluginAsync = async (app) => {
           201: authSchemas.responses.auth,
           400: authSchemas.responses.error,
           409: authSchemas.responses.error,
+          429: authSchemas.responses.error,
           500: authSchemas.responses.error,
         },
       },
@@ -98,6 +105,12 @@ export const authRouters: FastifyPluginAsync = async (app) => {
   app.post<{ Body: LoginPayload }>(
     "/login",
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: ["Auth"],
         summary: "Login",
@@ -108,6 +121,7 @@ export const authRouters: FastifyPluginAsync = async (app) => {
           200: authSchemas.responses.auth,
           400: authSchemas.responses.error,
           401: authSchemas.responses.error,
+          429: authSchemas.responses.error,
           500: authSchemas.responses.error,
         },
       },

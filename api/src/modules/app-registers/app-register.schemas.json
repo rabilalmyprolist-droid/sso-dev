@@ -4,10 +4,16 @@
       "type": "object",
       "properties": {
         "name": { "type": "string", "minLength": 2, "maxLength": 255 },
-        "redirectUrl": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "redirectUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "maxLength": 2048
+        },
         "webHookUrl": {
           "type": ["string", "null"],
           "format": "uri",
+          "pattern": "^https?://",
           "maxLength": 2048
         },
         "logo": {
@@ -22,10 +28,16 @@
       "type": "object",
       "properties": {
         "name": { "type": "string", "minLength": 2, "maxLength": 255 },
-        "redirectUrl": { "type": "string", "format": "uri", "maxLength": 2048 },
+        "redirectUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "maxLength": 2048
+        },
         "webHookUrl": {
           "type": ["string", "null"],
           "format": "uri",
+          "pattern": "^https?://",
           "maxLength": 2048
         },
         "logo": {

@@ -2,6 +2,7 @@ import { FastifyPluginAsync } from "fastify";
 import { requireAuth } from "../../shared/auth.middleware.js";
 import { requireRoles } from "../../shared/role.middleware.js";
 import { InvalidAppLogoError } from "../../shared/app-logo.js";
+import { InvalidUrlError } from "../../shared/url.js";
 import appRegisterSchemas from "./app-register.schemas.json" with { type: "json" };
 import {
   CreateAppRegisterPayload,
@@ -91,7 +92,10 @@ export const appRegisterRouters: FastifyPluginAsync = async (app) => {
         );
         return reply.status(201).send(createdApp);
       } catch (error) {
-        if (error instanceof InvalidAppLogoError) {
+        if (
+          error instanceof InvalidAppLogoError ||
+          error instanceof InvalidUrlError
+        ) {
           return reply.status(400).send({ message: error.message });
         }
         if (isForeignKeyConstraintError(error)) {
@@ -218,7 +222,10 @@ export const appRegisterRouters: FastifyPluginAsync = async (app) => {
         }
         return reply.status(200).send(updatedApp);
       } catch (error) {
-        if (error instanceof InvalidAppLogoError) {
+        if (
+          error instanceof InvalidAppLogoError ||
+          error instanceof InvalidUrlError
+        ) {
           return reply.status(400).send({ message: error.message });
         }
         const conflictMessage = getUniqueConstraintMessage(error);

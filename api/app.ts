@@ -2,6 +2,7 @@ import fastify, { type FastifyInstance } from "fastify";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import fastifyJwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
 import {
   formatJwtUser,
   getJwtExpiresInSeconds,
@@ -109,6 +110,15 @@ app.get(
   },
 );
 
+await app.register(rateLimit, {
+  max: 100,
+  timeWindow: "1 minute",
+  errorResponseBuilder: (_request, context) => ({
+    statusCode: 429,
+    message: `Too many requests. Please try again in ${context.after}.`,
+  }),
+});
+
 await app.register(authRouters, { prefix: "/auth" });
 await app.register(ssoRouters, { prefix: "/sso" });
 await app.register(userRouters, { prefix: "/users" });
@@ -117,7 +127,5 @@ await app.register(appLogoRouters, { prefix: "/app-logos" });
 await app.register(appRegisterRouters, { prefix: "/app-registers" });
 
 app.listen({ port: 4000 }, (err, address) => {
-  console.log(process.env.NODE_ENV)
-  console.log(process.env.JWT_SECRET)
   console.log(`Server is running on ${address}`);
 });

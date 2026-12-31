@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { LegacyAppSecretError } from "../../shared/app-secret.js";
+import { InvalidUrlError } from "../../shared/url.js";
 import {
   type AuthJwtPayload,
   getJwtExpiresInSeconds,
@@ -152,6 +153,9 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         );
         return reply.redirect(loginUrl);
       } catch (error) {
+        if (error instanceof InvalidUrlError) {
+          return reply.status(400).send({ message: error.message });
+        }
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });
       }
@@ -203,6 +207,12 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
   app.post<{ Body: SsoLoginPayload }>(
     "/login",
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: ["SSO"],
         summary: "Authenticate user and redirect with authorization code",
@@ -218,6 +228,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
           400: ssoSchemas.responses.error,
           401: ssoSchemas.responses.error,
           404: ssoSchemas.responses.error,
+          429: ssoSchemas.responses.error,
           500: ssoSchemas.responses.error,
         },
       },
@@ -255,6 +266,9 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         }
         return reply.redirect(redirectTarget);
       } catch (error) {
+        if (error instanceof InvalidUrlError) {
+          return reply.status(400).send({ message: error.message });
+        }
         request.log.error(error);
         return reply.status(500).send({ message: "Internal server error" });
       }
@@ -265,6 +279,12 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
   app.post<{ Body: SsoSignUpPayload }>(
     "/sign-up",
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: ["SSO"],
         summary: "Register user via SSO and redirect with authorization code",
@@ -280,6 +300,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
           400: ssoSchemas.responses.error,
           404: ssoSchemas.responses.error,
           409: ssoSchemas.responses.error,
+          429: ssoSchemas.responses.error,
           500: ssoSchemas.responses.error,
         },
       },
@@ -312,6 +333,9 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         }
         return reply.redirect(redirectTarget);
       } catch (error) {
+        if (error instanceof InvalidUrlError) {
+          return reply.status(400).send({ message: error.message });
+        }
         if (isUniqueConstraintError(error)) {
           return reply.status(409).send({ message: "Email already exists" });
         }
@@ -345,6 +369,12 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
   app.post<{ Querystring: TokenExchangeQuery; Body: TokenExchangePayload }>(
     "/token",
     {
+      config: {
+        rateLimit: {
+          max: 30,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: ["SSO"],
         summary: "Exchange authorization code JWT for access token",
@@ -358,6 +388,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
           401: ssoSchemas.responses.error,
           404: ssoSchemas.responses.error,
           409: ssoSchemas.responses.error,
+          429: ssoSchemas.responses.error,
           500: ssoSchemas.responses.error,
         },
       },
