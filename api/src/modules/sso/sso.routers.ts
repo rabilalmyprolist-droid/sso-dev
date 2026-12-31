@@ -217,7 +217,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         tags: ["SSO"],
         summary: "Authenticate user and redirect with authorization code",
         description:
-          "Validates user credentials against the database, sets an HttpOnly SSO session cookie, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
+          "Validates user credentials against the database, sets an HttpOnly SSO session cookie, stores a short-lived authorization code hash mapped to clientId and userId in SQLite, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
         body: ssoSchemas.request.loginBody,
         response: {
           200: ssoSchemas.responses.redirect,
@@ -289,7 +289,7 @@ export const ssoRouters: FastifyPluginAsync = async (app) => {
         tags: ["SSO"],
         summary: "Register user via SSO and redirect with authorization code",
         description:
-          "Creates a new user account with the default 'user' role, sets an HttpOnly SSO session cookie, stores a short-lived authorization code mapped to clientId and userId in memory, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
+          "Creates a new user account with the default 'user' role, sets an HttpOnly SSO session cookie, stores a short-lived authorization code hash mapped to clientId and userId in SQLite, and redirects the user to the client app's redirectUrl with the code. Returns JSON { redirectUrl } when Accept: application/json is sent.",
         body: ssoSchemas.request.signUpBody,
         response: {
           200: ssoSchemas.responses.redirect,

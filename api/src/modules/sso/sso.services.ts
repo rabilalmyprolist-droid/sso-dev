@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, lte } from "drizzle-orm";
 import db from "../../../database/index.js";
-import { roles, users } from "../../../database/schema.js";
+import { authorizationCodes, roles, users } from "../../../database/schema.js";
 import { getJwtExpiresInSeconds } from "../../shared/auth.middleware.js";
 import { assertSafeHttpUrl } from "../../shared/url.js";
 import { appRegisterServices } from "../app-registers/app-register.services.js";
@@ -44,12 +44,6 @@ export interface TokenExchangePayload {
   token: string;
 }
 
-interface AuthCodeEntry {
-  clientId: string;
-  userId: number;
-  expiresAt: number;
-}
-
 export class SsoError extends Error {
   statusCode: number;
 
@@ -60,7 +54,8 @@ export class SsoError extends Error {
   }
 }
 
-const authorizationCodes = new Map<string, AuthCodeEntry>();
+const hashAuthorizationCode = (code: string): string =>
+  createHash("sha256").update(code, "utf8").digest("hex");
 
 const getCodeTtlMs = (): number => {
   const raw = process.env.SSO_CODE_TTL_SECONDS;
@@ -76,11 +71,9 @@ const getCodeTtlMs = (): number => {
 };
 
 const pruneExpiredCodes = (now = Date.now()): void => {
-  for (const [code, entry] of authorizationCodes) {
-    if (entry.expiresAt <= now) {
-      authorizationCodes.delete(code);
-    }
-  }
+  db.delete(authorizationCodes)
+    .where(lte(authorizationCodes.expiresAt, now))
+    .run();
 };
 
 const getSsoUiUrl = (): string =>
@@ -141,11 +134,14 @@ export const ssoServices = {
     pruneExpiredCodes(now);
 
     const code = randomBytes(32).toString("hex");
-    authorizationCodes.set(code, {
-      clientId,
-      userId,
-      expiresAt: now + getCodeTtlMs(),
-    });
+    db.insert(authorizationCodes)
+      .values({
+        codeHash: hashAuthorizationCode(code),
+        clientId,
+        userId,
+        expiresAt: now + getCodeTtlMs(),
+      })
+      .run();
 
     return code;
   },
@@ -192,16 +188,25 @@ export const ssoServices = {
       throw new SsoError(401, "Invalid token: missing authorization code");
     }
 
-    // 3. Look up the saved code in memory and consume it
-    const entry = authorizationCodes.get(code);
-    if (!entry || entry.expiresAt <= Date.now()) {
-      authorizationCodes.delete(code);
+    // 3. Atomically look up and consume the authorization code from SQLite
+    const now = Date.now();
+    pruneExpiredCodes(now);
+    const codeHash = hashAuthorizationCode(code);
+    const [entry] = db
+      .delete(authorizationCodes)
+      .where(
+        and(
+          eq(authorizationCodes.codeHash, codeHash),
+          eq(authorizationCodes.clientId, app.appId),
+          gt(authorizationCodes.expiresAt, now),
+        ),
+      )
+      .returning({ userId: authorizationCodes.userId })
+      .all();
+
+    if (!entry) {
       throw new SsoError(401, "Invalid or expired authorization code");
     }
-    if (entry.clientId !== app.appId) {
-      throw new SsoError(401, "Authorization code does not belong to client");
-    }
-    authorizationCodes.delete(code);
 
     // 4. Load user details and return signed access token
     const user = await getUserWithRolesById(entry.userId);

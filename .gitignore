@@ -1,6 +1,6 @@
 api/drizzle
 api/uploads/
-api/database/app.db
+*.db
 **/node_modules/
 **.env
 **/dist/
